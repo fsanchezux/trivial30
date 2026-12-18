@@ -2,10 +2,13 @@
 
 Abre `index.html` con Chrome, Edge o Firefox. Configura los equipos y elige el modo. Gira la ruleta y confirma una respuesta por turno.
 
-- **Quesitos.** El primer equipo que consiga los cinco gana. Un acierto da el quesito de esa categoría. Durante las primeras 30 preguntas, la ruleta también incluye las categorías que el equipo ya tiene. Desde la pregunta 31, cada equipo solo puede girar entre las categorías que le faltan.
+- **Quesitos.** Consigue los cinco y supera el Super Crown Quiz para ganar. Un acierto da el quesito de esa categoría. Durante las primeras 30 preguntas, la ruleta también incluye las categorías que el equipo ya tiene. Desde la pregunta 31, cada equipo solo puede girar entre las categorías que le faltan.
+- **Super Crown Quiz.** Al reunir los cinco quesitos, el equipo elige tres categorías y responde una pregunta difícil de cada una en el mismo turno. Si acierta las tres, gana. Al primer fallo pierde el quesito de esa categoría y la partida sigue. Las categorías que ya ha acertado en el quiz quedan superadas, así que en el siguiente intento solo tiene que elegir las que le falten hasta tres.
 - **Puntuación objetivo.** Elige cuántos puntos hacen falta para ganar. Cada acierto suma un punto y gana el primer equipo que alcanza la cifra elegida.
 
-La dificultad se calcula para cada equipo según sus aciertos. Con cero aciertos recibe preguntas fáciles, con uno preguntas medias y con dos o más preguntas difíciles. Si se agotan las de ese nivel, la ruleta usa el nivel disponible más cercano. Si el equipo se queda sin preguntas nuevas en las categorías que puede jugar, la ruleta vuelve a utilizar preguntas del banco para que la partida pueda seguir hasta el objetivo.
+La dificultad se calcula para cada equipo según sus aciertos. Con cero aciertos recibe preguntas fáciles, con uno, dos o tres preguntas medias y con cuatro o más preguntas difíciles. Si se agotan las de ese nivel, la ruleta usa el nivel disponible más cercano. Si el equipo se queda sin preguntas nuevas en las categorías que puede jugar, la ruleta vuelve a utilizar preguntas del banco para que la partida pueda seguir hasta el objetivo.
+
+Mientras los ataques están activos, las categorías que el equipo ya tiene pesan un poco más en la ruleta, un 8 % por cada quesito conseguido. Con cuatro quesitos, la probabilidad de repetir categoría pasa del 80 % al 84 %. Desde la pregunta 31 deja de aplicarse, porque solo salen las que faltan.
 
 En partidas de Quesitos con varios equipos, cada monigote tiene un anillo de tres tramos. Acertar una pregunta de una categoría cuyo quesito ya tienes añade un tramo. Con los tres tramos llenos puedes atacar a un rival o pasar el turno. Atacar gasta dos tramos de tu anillo. Si el rival tenía defensa, pierde hasta dos tramos. Si su anillo estaba vacío, pierde un quesito al azar.
 
@@ -13,9 +16,11 @@ Al completar la pregunta 20, el juego ofrece desactivar los ataques para el rest
 
 ## Banco de preguntas
 
-El banco incluye 295 preguntas. Las banderas y las siluetas se guardan en la carpeta `imagenes`. Los retratos, las fotos deportivas y las ilustraciones de personajes se cargan desde sus sitios de origen. Si una imagen no está disponible, se puede cambiar de pregunta sin consumir el turno.
+El banco incluye 316 preguntas. Las banderas y las siluetas se guardan en la carpeta `imagenes`. Los retratos, las fotos deportivas y las ilustraciones de personajes se cargan desde sus sitios de origen. Si una imagen no está disponible, se puede cambiar de pregunta sin consumir el turno.
 
-Las preguntas de nota se responden sobre 100. Por ejemplo, con una nota oficial de 90 se admite cualquier respuesta entre 81 y 99, incluidos ambos extremos.
+Las preguntas de nota se responden sobre 100. El margen es del 10 % en las fáciles y del 5 % en las medias y difíciles. Por ejemplo, con una nota oficial de 80 se admite entre 72 y 88 en una fácil y entre 76 y 84 en las demás.
+
+El orden de las cuatro opciones se mezcla cada vez que sale una pregunta.
 
 Deportes usa las dos últimas temporadas completas a diciembre de 2026. Para críquet se usa la Indian Premier League y para WWE se usan sus eventos de 2025 y 2026. El Mundial masculino usa las ediciones de 2022 y 2026. Las preguntas con datos de referencia incluyen la fuente, accesible después de confirmar.
 

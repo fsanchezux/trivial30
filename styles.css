@@ -357,6 +357,17 @@ h1, h2, h3, p { margin: 0; }
 .turn-actions { display: grid; margin-top: auto; padding-top: 18px; }
 .results { text-align: center; align-items: center; }
 .trophy { display: grid; width: 90px; height: 90px; place-items: center; border: 2px solid var(--ink); border-radius: 26px; background: var(--yellow); box-shadow: 3px 4px 0 var(--ink); font-size: 51px; transform: rotate(-8deg); }
+.crown-heading { display: flex; align-items: center; gap: 14px; }
+.crown-badge { display: grid; flex: none; width: 62px; height: 62px; place-items: center; border: 2px solid var(--ink); border-radius: 19px; background: var(--yellow); box-shadow: 2px 3px 0 var(--ink); font-size: 36px; transform: rotate(-6deg); }
+#crown-title:focus { outline: none; }
+.crown-form { display: grid; gap: 15px; }
+.crown-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 9px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.crown-option { display: flex; align-items: center; gap: 9px; min-height: 54px; padding: 8px 12px; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--white); font-weight: 750; cursor: pointer; }
+.crown-option input { flex: none; margin: 0; accent-color: var(--violet); }
+.crown-option:has(input:checked) { color: var(--on-bright); background: var(--category-color); box-shadow: 2px 3px 0 var(--ink); }
+.crown-option:has(input:disabled) { opacity: .55; cursor: default; }
+.crown-option:has(input:focus-visible) { outline: 2px solid var(--violet); outline-offset: 2px; }
+.crown-pill { gap: 5px; color: var(--on-bright); background: var(--yellow); }
 .winner-mascots { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .winner-mascots .team-token { --token-size: 58px; font-size: 25px; }
 
