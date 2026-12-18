@@ -7,12 +7,12 @@ const compactScore = new Intl.NumberFormat("es", { notation: "compact", maximumF
 const spinDuration = 3250;
 const maxCharge = 3;
 const attackCost = 2;
-const attackDamage = 2;
-const attackSuggestionAfter = 20;
-const pendingCategoriesAfter = 30;
+const manyAttacks = 6;
+const focusOfferAfter = 60;
+const focusOfferEvery = 30;
 const repeatBoostPerQuesito = .08;
 const crownQuestions = 3;
-const crownDifficulty = 3;
+const hardLevel = 3;
 const hardAfterHits = 4;
 const icons = {
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
@@ -208,7 +208,7 @@ function wheelIcon(name) {
 
 function startGame() {
   const teams = setup.teams.map((team, index) => ({
-    ...team, name: team.name.trim() || `Equipo ${index + 1}`, score: 0, quesitos: new Set(), charge: 0, crownPassed: new Set(),
+    ...team, name: team.name.trim() || `Equipo ${index + 1}`, score: 0, quesitos: new Set(), charge: 0, crownPassed: new Set(), fails: {},
   }));
   const mode = setup.mode;
   const goal = mode === "quesitos" ? categories.length : Number(setup.target);
@@ -226,7 +226,7 @@ function startGame() {
   } else {
     const remaining = Object.fromEntries(Object.entries(pool).map(([id, questions]) => [id, [...questions]]));
     const attacksEnabled = mode === "quesitos" && teams.length > 1;
-    game = { teams, mode, goal, pool, remaining, skipped: new Set(), turn: 0, status: "turn", selected: null, attacksEnabled, crown: null };
+    game = { teams, mode, goal, pool, remaining, skipped: new Set(), turn: 0, active: 0, round: 0, streak: 0, status: "turn", selected: null, attacksEnabled, attacks: 0, focusOffer: focusOfferAfter, pendingOnly: false, crown: null, battle: null };
     showTurn();
     return;
   }
@@ -234,11 +234,20 @@ function startGame() {
 }
 
 function currentTeam() {
-  return game.teams[game.turn % game.teams.length];
+  return game.teams[game.active];
 }
 
-function roundIndex() {
-  return Math.floor(game.turn / game.teams.length);
+// game.turn cuenta preguntas. Quien acierta conserva el turno y quien falla lo pasa.
+function advanceGame(keepsTurn) {
+  game.turn += 1;
+  if (keepsTurn) {
+    game.streak += 1;
+  } else {
+    game.streak = 0;
+    game.active = (game.active + 1) % game.teams.length;
+    if (game.active === 0) game.round += 1;
+  }
+  showTurn();
 }
 
 function progress(team) {
@@ -268,7 +277,7 @@ function quesitoMarkers(team) {
 }
 
 function chargeLabel(team) {
-  return `${team.charge} de ${maxCharge} tramos de carga y defensa`;
+  return `${team.charge} de ${maxCharge} tramos de ataque`;
 }
 
 function scoreMascot(team) {
@@ -296,8 +305,7 @@ function scoreColumns(teams) {
 
 function renderTurnPanel() {
   const team = currentTeam();
-  const round = roundIndex();
-  setControlTitle(`RONDA ${round + 1}`, `Turno de ${team.name}`);
+  setControlTitle(`RONDA ${game.round + 1}`, `Turno de ${team.name}`);
   if (!get("score-chart")) {
     controls.innerHTML = `<div class="turn-panel">
       <p class="turn-round" id="turn-round"></p>
@@ -305,7 +313,7 @@ function renderTurnPanel() {
       <div class="turn-actions"><button class="button button-text" id="end-game" type="button">Acabar partida</button></div>
     </div>`;
   }
-  get("turn-round").textContent = `Turno ${game.turn + 1} · ${goalLabel()}`;
+  get("turn-round").textContent = `Pregunta ${game.turn + 1} · ${goalLabel()}`;
   const rows = get("score-chart").children;
   game.teams.forEach((entry, index) => {
     const column = rows[index];
@@ -328,8 +336,7 @@ function renderTurnPanel() {
 }
 
 function availableCategories(team) {
-  const pendingOnly = game.mode === "quesitos" && game.turn >= pendingCategoriesAfter;
-  const eligible = categories.filter(({ id }) => !pendingOnly || !team.quesitos.has(id));
+  const eligible = categories.filter(({ id }) => !game.pendingOnly || !team.quesitos.has(id));
   const remaining = eligible.filter(({ id }) => game.remaining[id].length);
   if (remaining.length) return remaining;
   return eligible.filter(({ id }) => {
@@ -341,8 +348,8 @@ function availableCategories(team) {
 function showTurn() {
   game.status = "turn";
   game.selected = null;
-  game.attackMessage = "";
-  game.attackDuel = null;
+  game.notice = "";
+  game.battle = null;
   game.crown = null;
   gameGrid.dataset.mode = "turn";
   get("arena-title").lastChild.nodeValue = "Ruleta de categorías";
@@ -351,11 +358,11 @@ function showTurn() {
     showResults("No quedan preguntas disponibles para continuar.");
     return;
   }
-  const pendingOnly = game.mode === "quesitos" && game.turn >= pendingCategoriesAfter;
-  showWheel(pendingOnly ? "Gira la ruleta para conseguir los quesitos que te faltan." : "Pulsa la ruleta para girar.", available);
+  const streak = game.streak ? `¡${plural(game.streak, "acierto seguido", "aciertos seguidos")}! Vuelves a tirar. ` : "";
+  showWheel(streak + (game.pendingOnly ? "Gira la ruleta para conseguir los quesitos que te faltan." : "Pulsa la ruleta para girar."), available);
   renderTurnPanel();
   spinButton.focus();
-  announce(`Ronda ${roundIndex() + 1}. Turno de ${currentTeam().name}.`);
+  announce(`${streak}Ronda ${game.round + 1}. Turno de ${currentTeam().name}.`);
 }
 
 function spinIndex(team) {
@@ -382,16 +389,21 @@ function shuffleOptions(question) {
   };
 }
 
-function askQuestion(category, desired) {
+function drawQuestion(category, desired) {
   const questions = game.remaining[category.id];
   const levels = [...new Set(questions.map(({ dificultad }) => dificultad))];
   const closest = levels.sort((a, b) => Math.abs(a - desired) - Math.abs(b - desired) || a - b)[0];
   const candidates = questions.filter(({ dificultad }) => dificultad === closest);
   const question = candidates[Math.floor(Math.random() * candidates.length)];
   questions.splice(questions.indexOf(question), 1);
+  return { drawn: question, question: shuffleOptions(prepareQuestion(question, category.id)) };
+}
+
+function askQuestion(category, desired) {
+  const { drawn, question } = drawQuestion(category, desired);
   game.category = category;
-  game.drawnQuestion = question;
-  game.question = shuffleOptions(prepareQuestion(question, category.id));
+  game.drawnQuestion = drawn;
+  game.question = question;
   game.selected = null;
   game.status = "question";
   showQuestion();
@@ -426,7 +438,7 @@ function crownPending() {
 }
 
 function crownCategories(team) {
-  return categories.filter(({ id }) => !team.crownPassed.has(id) && game.pool[id].some((question) => !game.skipped.has(question)));
+  return categories.filter(({ id }) => !team.crownPassed.has(id) && usableQuestions(id).length);
 }
 
 function showCrownPick() {
@@ -441,7 +453,7 @@ function showCrownPick() {
   game.status = "crown";
   game.crown = { picks: [], step: 0, count, total: passed.length + count, failed: false };
   get("arena-title").lastChild.nodeValue = "Super Crown Quiz";
-  get("arena-tag").textContent = `Turno ${game.turn + 1}`;
+  get("arena-tag").textContent = `Pregunta ${game.turn + 1}`;
   get("wheel-view").hidden = true;
   const content = get("arena-content");
   content.hidden = false;
@@ -475,22 +487,27 @@ function updateCrownPick() {
   get("crown-count").textContent = `${chosen} de ${game.crown.count} ${game.crown.count === 1 ? "elegida" : "elegidas"}`;
 }
 
-function askCrownQuestion() {
-  const category = categories.find(({ id }) => id === game.crown.picks[game.crown.step]);
-  const usable = game.pool[category.id].filter((question) => !game.skipped.has(question));
-  if (!usable.length) {
-    showCrownPick();
-    return;
-  }
-  const isHard = ({ dificultad }) => dificultad === crownDifficulty;
-  const remaining = game.remaining[category.id];
+function usableQuestions(id) {
+  return game.pool[id].filter((question) => !game.skipped.has(question));
+}
+
+// Sin difíciles nuevas se recuperan las ya usadas, para no bajar el nivel.
+function restockHardQuestions(id) {
+  const usable = usableQuestions(id);
+  const isHard = ({ dificultad }) => dificultad === hardLevel;
+  const remaining = game.remaining[id];
   if (!remaining.some(isHard)) {
-    // Sin difíciles nuevas se recuperan las ya usadas, para no bajar el nivel del quiz.
     const hard = usable.filter(isHard);
     if (hard.length) remaining.push(...hard);
     else if (!remaining.length) remaining.push(...usable);
   }
-  askQuestion(category, crownDifficulty);
+  return usable.length > 0;
+}
+
+function askCrownQuestion() {
+  const category = categories.find(({ id }) => id === game.crown.picks[game.crown.step]);
+  if (restockHardQuestions(category.id)) askQuestion(category, hardLevel);
+  else showCrownPick();
 }
 
 function ratingMargin({ dificultad }) {
@@ -503,111 +520,78 @@ function isCorrectAnswer(question, selected) {
     : letters[selected] === question.correcta;
 }
 
-function shouldSuggestDisablingAttacks() {
-  return game.attacksEnabled && !game.winner && !crownPending() && !game.attackSuggestionSeen && game.turn + 1 >= attackSuggestionAfter;
+// Ajustes opcionales que se ofrecen al acabar una pregunta, de uno en uno.
+function pendingOffer() {
+  if (game.status !== "answered" || game.winner || crownPending()) return "";
+  if (game.attacksEnabled && !game.attackOfferSeen && game.attacks >= manyAttacks) return "attacks";
+  if (game.mode === "quesitos" && !game.pendingOnly && game.turn + 1 >= game.focusOffer) return "focus";
+  return "";
+}
+
+function answerOffer(accepted) {
+  const offer = pendingOffer();
+  if (offer === "attacks") {
+    game.attackOfferSeen = true;
+    if (accepted) {
+      game.attacksEnabled = false;
+      game.notice = "Combates desactivados para esta partida.";
+    }
+  } else if (offer === "focus") {
+    game.focusOffer = game.turn + 1 + focusOfferEvery;
+    if (accepted) {
+      game.pendingOnly = true;
+      game.notice = "Desde ahora, a cada equipo solo le salen las categorías que le faltan.";
+    }
+  }
+  if (accepted) announce(game.notice);
+  refreshAnsweredQuestion();
 }
 
 function attackTargets() {
   if (!game.attacksEnabled || game.status !== "answered" || game.winner || crownPending() ||
-      currentTeam().charge !== maxCharge || shouldSuggestDisablingAttacks()) return [];
-  return game.teams.filter((team) => team !== currentTeam() && (team.charge || team.quesitos.size));
-}
-
-function attackTeam(target) {
-  if (!attackTargets().includes(target)) return;
-  const attacker = currentTeam();
-  attacker.charge -= attackCost;
-  game.attackDuel = { attacker, target };
-  if (target.charge > 0) {
-    const lostCharge = Math.min(attackDamage, target.charge);
-    target.charge -= lostCharge;
-    game.attackMessage = `${target.name} pierde ${plural(lostCharge, "tramo de defensa", "tramos de defensa")}.`;
-  } else {
-    const quesitos = [...target.quesitos];
-    const lost = quesitos[Math.floor(Math.random() * quesitos.length)];
-    target.quesitos.delete(lost);
-    const category = categories.find(({ id }) => id === lost);
-    game.attackMessage = `${target.name} pierde el quesito de ${category.name}.`;
-  }
-  refreshAnsweredQuestion();
-  animateScoreAttack();
-  announce(game.attackMessage);
-}
-
-function animateScoreAttack() {
-  if (reducedMotion.matches) return;
-  const { attacker, target } = game.attackDuel;
-  const scores = get("score-chart").children;
-  const from = scores[game.teams.indexOf(attacker)].querySelector(".team-token");
-  const to = scores[game.teams.indexOf(target)].querySelector(".team-token");
-  const distance = Math.sign(to.getBoundingClientRect().left - from.getBoundingClientRect().left);
-  from.animate([
-    { transform: "translateX(0)" },
-    { transform: `translateX(${-4 * distance}px) scale(.9, 1.08)`, offset: .24 },
-    { transform: `translate(${11 * distance}px, -5px) rotate(${12 * distance}deg)`, offset: .49 },
-    { transform: "translateX(0)" },
-  ], { duration: 540, easing: "ease-in-out" });
-  to.animate([
-    { transform: "translateX(0)" },
-    { transform: "translateX(0)", offset: .45 },
-    { transform: `translateX(${7 * distance}px) rotate(${-15 * distance}deg) scale(1.09, .82)`, offset: .65 },
-    { transform: "translateX(0)" },
-  ], { duration: 620, easing: "ease-in-out" });
-}
-
-function attackScene({ attacker, target }) {
-  return `<div class="attack-scene" aria-hidden="true">
-    <div class="attack-fighter attack-launch">${teamToken(attacker)}<strong>${escapeHtml(attacker.name)}</strong></div>
-    <span class="attack-burst">✷</span>
-    <div class="attack-fighter attack-hit">${teamToken(target)}<strong>${escapeHtml(target.name)}</strong></div>
-  </div>`;
+      currentTeam().charge !== maxCharge || pendingOffer()) return [];
+  return game.teams.filter((team) => team !== currentTeam() && team.quesitos.size);
 }
 
 function continueLabel() {
   if (game.winner) return "Ver resultados";
-  if (!crownPending()) return "Siguiente turno";
-  return game.crown.step ? "Siguiente pregunta" : "Ir al Super Crown Quiz";
+  if (crownPending()) return game.crown.step ? "Siguiente pregunta" : "Ir al Super Crown Quiz";
+  if (attackTargets().length) return "Continuar";
+  return turnLabel(game.lastCorrect);
+}
+
+function turnLabel(keepsTurn) {
+  return keepsTurn || game.teams.length === 1 ? "Volver a tirar" : "Siguiente equipo";
 }
 
 function afterAnswerControls() {
-  if (shouldSuggestDisablingAttacks()) {
-    return `<section class="attack-panel" aria-labelledby="attack-suggestion-title">
-      <h4 id="attack-suggestion-title">¿Desactivar los ataques?</h4>
-      <p>Ya van ${game.turn + 1} preguntas. Puedes quitar los ataques para que la partida avance más rápido.</p>
+  const offer = pendingOffer();
+  if (offer) {
+    const { title, text, accept, decline } = offer === "attacks" ? {
+      title: "¿Desactivar los combates?",
+      text: `Ya van ${game.attacks} ataques. Sin combates, la partida avanza más rápido.`,
+      accept: "Desactivar combates",
+      decline: "Seguir con combates",
+    } : {
+      title: "¿Acelerar el final?",
+      text: `Ya van ${game.turn + 1} preguntas. La ruleta puede sacar solo las categorías que le faltan a cada equipo.${
+        game.attacksEnabled ? " Los anillos dejarán de cargarse." : ""}`,
+      accept: "Solo las que faltan",
+      decline: "Seguir igual",
+    };
+    return `<section class="offer-panel" aria-labelledby="offer-title">
+      <h4 id="offer-title">${title}</h4>
+      <p>${text}</p>
       <div class="question-actions">
-        <button class="button button-primary" id="disable-attacks" type="button">Desactivar ataques</button>
-        <button class="button button-outline" id="keep-attacks" type="button">Mantener ataques</button>
+        <button class="button button-primary" id="accept-offer" type="button">${accept}</button>
+        <button class="button button-outline" id="decline-offer" type="button">${decline}</button>
       </div>
     </section>`;
   }
-  const targets = attackTargets();
-  if (targets.length) {
-    return `<form class="attack-panel" id="attack-form" aria-labelledby="attack-title">
-      <h4 id="attack-title">¿Quieres atacar?</h4>
-      <p>Gastas ${attackCost} tramos. El rival pierde hasta ${attackDamage} de defensa o un quesito si tiene el anillo vacío.</p>
-      <label for="attack-target">Equipo rival</label>
-      <select id="attack-target" name="target" required>
-        <option value="">Elige a quién atacar</option>
-        ${targets.map((team) => `<option value="${game.teams.indexOf(team)}">
-          ${escapeHtml(team.name)} · ${team.charge}/${maxCharge} de defensa · ${plural(team.quesitos.size, "quesito", "quesitos")}
-        </option>`).join("")}
-      </select>
-      <div class="question-actions">
-        <button class="button button-primary" type="submit">Atacar</button>
-        <button class="button button-outline" id="next-turn" type="button">Pasar sin atacar</button>
-      </div>
-    </form>`;
-  }
-  const continueButton = `<button class="button button-primary" id="next-turn" type="button">${continueLabel()} ${icon("arrow")}</button>`;
-  if (!game.attackDuel) {
-    return `<div class="question-actions">${continueButton}
-      ${game.attackMessage ? `<p class="question-feedback">${escapeHtml(game.attackMessage)}</p>` : ""}
-    </div>`;
-  }
-  return `<div class="attack-panel">
-    ${attackScene(game.attackDuel)}
-    <p class="question-feedback" id="attack-result" tabindex="-1">${escapeHtml(game.attackMessage)}</p>
-    <div class="question-actions">${continueButton}</div>
+  const message = attackTargets().length ? "¡Anillo lleno! Ahora puedes atacar." : game.notice;
+  return `<div class="question-actions">
+    <button class="button button-primary" id="next-turn" type="button">${continueLabel()} ${icon("arrow")}</button>
+    ${message ? `<p class="question-feedback">${escapeHtml(message)}</p>` : ""}
   </div>`;
 }
 
@@ -616,14 +600,55 @@ function crownStepLabel() {
   return `Super Crown Quiz · ${total - count + (game.status === "answered" ? lastStep : step + 1)} de ${total}`;
 }
 
+function answerFields(question, selected, revealed, prefix = "") {
+  if (question.tipo === "nota") {
+    return `<form id="${prefix}rating-answer" class="rating-answer">
+      <label for="${prefix}rating-value">Tu nota sobre 100</label>
+      <div class="rating-input"><input type="number" id="${prefix}rating-value" name="nota" min="0" max="100" step="0.01"
+        inputmode="decimal" value="${selected ?? ""}" required ${revealed ? "disabled" : ""}> <span>/ 100</span></div>
+      <p>Margen del ${ratingMargin(question)} % sobre la nota de referencia.</p>
+    </form>`;
+  }
+  const correctIndex = letters.indexOf(question.correcta);
+  return `<div class="answers" role="group" aria-label="Opciones de respuesta">
+    ${question.opciones.map((option, index) => {
+      const correct = revealed && index === correctIndex;
+      const incorrect = revealed && index === selected && !correct;
+      const marker = correct ? '<small class="answer-status">Respuesta correcta</small>' : incorrect ? '<small class="answer-status">Respuesta elegida</small>' : "";
+      return `<button class="answer${correct ? " correct" : ""}${incorrect ? " incorrect" : ""}${!revealed && index === selected ? " selected" : ""}"
+        type="button" data-answer="${index}" aria-pressed="${index === selected}" ${revealed ? "disabled" : ""}>
+        <span>${letters[index]}</span><span>${escapeHtml(option)}${marker}</span>
+      </button>`;
+    }).join("")}
+  </div>`;
+}
+
+function checkButton(question, selected, prefix = "") {
+  return `<div class="question-actions"><button class="button button-primary" id="${prefix}check-answer" ${question.tipo === "nota"
+    ? `type="submit" form="${prefix}rating-answer"` : `type="button" ${selected === null ? "disabled" : ""}`}
+      >Confirmar respuesta ${icon("arrow")}</button></div>`;
+}
+
+function questionHeading(question, category, titleId) {
+  return `${category.id === "ciencia" ? '<p class="science-instructions">¿Estudio real o bulo?</p>' : ""}
+    <h3 class="question-title" id="${titleId}" data-length="${questionTitleLength(question.pregunta)}" tabindex="-1">${escapeHtml(question.pregunta)}</h3>`;
+}
+
+function answerExplanation(question) {
+  const rating = question.tipo === "nota";
+  if (!rating && !question.explicacion && !question.fuente) return "";
+  return `<div class="answer-explanation">
+    ${rating ? `<p><strong>Nota de referencia: ${ratingFormat.format(question.nota)}/100.</strong></p>` : ""}
+    ${question.explicacion ? `<p>${escapeHtml(question.explicacion)}</p>` : ""}
+    ${question.fuente ? `<p><a href="${escapeHtml(question.fuente)}" target="_blank" rel="noopener noreferrer">Ver fuente</a></p>` : ""}
+  </div>`;
+}
+
 function showQuestion() {
   const { question, category, selected, status } = game;
   const revealed = status === "answered";
-  const correctIndex = letters.indexOf(question.correcta);
-  const rating = question.tipo === "nota";
-  const isCorrect = isCorrectAnswer(question, selected);
   get("arena-title").lastChild.nodeValue = "Pregunta";
-  get("arena-tag").textContent = `Turno ${game.turn + 1}`;
+  get("arena-tag").textContent = `Pregunta ${game.turn + 1}`;
   get("wheel-view").hidden = true;
   const content = get("arena-content");
   content.hidden = false;
@@ -633,39 +658,18 @@ function showQuestion() {
       <span class="pill">${difficultyLabels[question.dificultad - 1]}</span>
       ${game.crown?.picks.length ? `<span class="pill crown-pill">${icon("crown")} ${crownStepLabel()}</span>` : ""}
     </div>
-    ${category.id === "ciencia" ? '<p class="science-instructions">¿Estudio real o bulo?</p>' : ""}
-    <h3 class="question-title" id="question-title" data-length="${questionTitleLength(question.pregunta)}" tabindex="-1">${escapeHtml(question.pregunta)}</h3>
+    ${questionHeading(question, category, "question-title")}
     ${questionVisual(question, category.id, revealed)}
-    ${rating
-      ? `<form id="rating-answer" class="rating-answer">
-          <label for="rating-value">Tu nota sobre 100</label>
-          <div class="rating-input"><input type="number" id="rating-value" name="nota" min="0" max="100" step="0.01"
-            inputmode="decimal" value="${selected ?? ""}" required ${revealed ? "disabled" : ""}> <span>/ 100</span></div>
-          <p>Margen del ${ratingMargin(question)} % sobre la nota de referencia.</p>
-        </form>`
-      : `<div class="answers" role="group" aria-label="Opciones de respuesta">
-      ${question.opciones.map((option, index) => {
-        const correct = revealed && index === correctIndex;
-        const incorrect = revealed && index === selected && !correct;
-        const marker = correct ? '<small class="answer-status">Respuesta correcta</small>' : incorrect ? '<small class="answer-status">Respuesta elegida</small>' : "";
-        return `<button class="answer${correct ? " correct" : ""}${incorrect ? " incorrect" : ""}${!revealed && index === selected ? " selected" : ""}"
-          type="button" data-answer="${index}" aria-pressed="${index === selected}" ${revealed ? "disabled" : ""}>
-          <span>${letters[index]}</span><span>${escapeHtml(option)}${marker}</span>
-        </button>`;
-      }).join("")}
-    </div>`}
+    ${answerFields(question, selected, revealed)}
     ${revealed
-      ? `<p class="question-feedback">${answerFeedback(isCorrect)}</p>`
-      : `<div class="question-actions"><button class="button button-primary" id="check-answer" ${rating
-          ? 'type="submit" form="rating-answer"' : `type="button" ${selected === null ? "disabled" : ""}`}
-            >Confirmar respuesta ${icon("arrow")}</button></div>`}
-    ${revealed && (rating || question.explicacion || question.fuente) ? `<div class="answer-explanation">
-      ${rating ? `<p><strong>Nota de referencia: ${ratingFormat.format(question.nota)}/100.</strong></p>` : ""}
-      ${question.explicacion ? `<p>${escapeHtml(question.explicacion)}</p>` : ""}
-      ${question.fuente ? `<p><a href="${escapeHtml(question.fuente)}" target="_blank" rel="noopener noreferrer">Ver fuente</a></p>` : ""}
-    </div>` : ""}
-    ${revealed ? afterAnswerControls() : ""}`;
+      ? `<p class="question-feedback">${answerFeedback(isCorrectAnswer(question, selected))}</p>`
+      : checkButton(question, selected)}
+    ${revealed ? answerExplanation(question) + afterAnswerControls() : ""}`;
   renderTurnPanel();
+}
+
+function recordFail(team, category) {
+  team.fails[category.id] = (team.fails[category.id] ?? 0) + 1;
 }
 
 function answerQuestion() {
@@ -673,6 +677,8 @@ function answerQuestion() {
   const correct = isCorrectAnswer(game.question, game.selected);
   const team = currentTeam();
   const inCrown = crownPending();
+  game.lastCorrect = correct;
+  if (!correct) recordFail(team, game.category);
   const alreadyOwned = team.quesitos.has(game.category.id);
   game.earnedCharge = correct && !inCrown && game.attacksEnabled && alreadyOwned && team.charge < maxCharge;
   if (game.earnedCharge) team.charge += 1;
@@ -719,7 +725,7 @@ function answerFeedback(correct) {
 
 function refreshAnsweredQuestion() {
   showQuestion();
-  (get("disable-attacks") ?? get("attack-target") ?? get("attack-result") ?? get("next-turn")).focus();
+  (get("accept-offer") ?? get("next-turn")).focus();
 }
 
 function showResults(reason = "") {
@@ -742,7 +748,7 @@ function showResults(reason = "") {
     ${winner ? `<div class="winner-mascots">${teamToken(winner)}</div>` : ""}`;
   setControlTitle("", "Marcador final");
   controls.innerHTML = `<div class="turn-panel">
-    <p class="turn-round">${plural(playedTurns, "turno completado", "turnos completados")} · ${goalLabel()}</p>
+    <p class="turn-round">${plural(playedTurns, "pregunta respondida", "preguntas respondidas")} · ${goalLabel()}</p>
     <ol class="score-list" aria-label="Clasificación final">${scoreColumns(ranked)}</ol>
     <div class="turn-actions"><button class="button button-primary" id="reset-game" type="button">Nueva partida ${icon("arrow", "button-arrow")}</button></div>
   </div>`;
@@ -913,25 +919,17 @@ arena.addEventListener("click", (event) => {
     if (game.crown) askCrownQuestion();
     else showTurn();
   }
-  if ((button.id === "disable-attacks" || button.id === "keep-attacks") &&
-      game.status === "answered" && shouldSuggestDisablingAttacks()) {
-    game.attackSuggestionSeen = true;
-    if (button.id === "disable-attacks") {
-      game.attacksEnabled = false;
-      game.attackMessage = "Ataques desactivados para esta partida.";
-      announce(game.attackMessage);
-    }
-    refreshAnsweredQuestion();
-  }
+  if (button.id === "accept-offer" || button.id === "decline-offer") answerOffer(button.id === "accept-offer");
   if (button.id === "next-turn" && game.status === "answered") {
     if (game.winner) {
       showResults();
     } else if (crownPending()) {
       if (game.crown.step) askCrownQuestion();
       else showCrownPick();
+    } else if (attackTargets().length) {
+      openBattle();
     } else {
-      game.turn += 1;
-      showTurn();
+      advanceGame(game.lastCorrect);
     }
   }
 });
@@ -953,20 +951,18 @@ arena.addEventListener("submit", (event) => {
     game.selected = get("rating-value").valueAsNumber;
     answerQuestion();
   }
-  if (event.target.id === "attack-form" && game?.status === "answered") {
-    event.preventDefault();
-    const target = new FormData(event.target).get("target");
-    if (target) attackTeam(game.teams[Number(target)]);
-  }
 });
+
+function showPhotoError(photo, replaceId) {
+  photo.classList.remove("question-photo-crop");
+  photo.innerHTML = `<div class="photo-error"><p>No se pudo cargar la imagen.</p>${replaceId
+    ? `<button class="button button-outline" id="${replaceId}" type="button">Cambiar pregunta</button>` : ""}</div>`;
+}
 
 arena.addEventListener("error", (event) => {
   const photo = event.target.closest?.(".question-photo");
   if (!photo || !arena.contains(photo)) return;
-  photo.classList.remove("question-photo-crop");
-  photo.innerHTML = game?.status === "question"
-    ? '<div class="photo-error"><p>No se pudo cargar la imagen.</p><button class="button button-outline" id="replace-photo" type="button">Cambiar pregunta</button></div>'
-    : '<p class="photo-error">No se pudo cargar la imagen.</p>';
+  showPhotoError(photo, game?.status === "question" ? "replace-photo" : "");
   if (game?.status === "question") get("check-answer").disabled = true;
 }, true);
 
