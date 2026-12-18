@@ -9,13 +9,17 @@
   <script src="geografia.js" defer></script>
   <script src="banco-demo.js" defer></script>
   <script src="banco.js" defer></script>
+  <script src="comentarios.js" defer></script>
   <script src="app.js" defer></script>
   <script src="combate.js" defer></script>
 </head>
 <body>
   <main class="shell">
     <section class="hero" aria-labelledby="page-title">
-      <h1 id="page-title"><span>Que empiece</span> <em>el juego<span>.</span></em></h1>
+      <div class="speech" id="speech">
+        <h1 id="page-title"><span>Que empiece</span> <em>el juego<span>.</span></em></h1>
+        <p class="speech-comment" id="speech-comment" hidden></p>
+      </div>
       <div class="hero-mascot" aria-hidden="true">
         <span class="mascot-spark spark-one">✦</span><span class="mascot-spark spark-two">✧</span>
         <span class="mascot-doodle">∿</span>
@@ -39,6 +43,7 @@
           <h2 id="arena-title"><span class="arena-icon" data-icon="wheel" aria-hidden="true"></span>Ruleta de categorías</h2>
           <span class="pill" id="arena-tag">5 categorías</span>
         </div>
+        <div class="turn-banner" id="turn-banner" hidden></div>
         <div class="wheel-view" id="wheel-view" role="group" aria-labelledby="arena-title" aria-describedby="wheel-caption" tabindex="-1">
           <div class="wheel-scene">
             <span class="wheel-decoration decoration-star" aria-hidden="true">✦</span>

@@ -98,6 +98,8 @@ function setControlTitle(kicker, title) {
 function showSetup() {
   const points = setup.mode === "points";
   gameGrid.dataset.mode = "setup";
+  showTitleSpeech();
+  get("turn-banner").hidden = true;
   setControlTitle("", "Prepara la partida");
   get("arena-title").lastChild.nodeValue = "Ruleta de categorías";
   showWheel("Empieza la partida para girar.", categories);
@@ -208,7 +210,7 @@ function wheelIcon(name) {
 
 function startGame() {
   const teams = setup.teams.map((team, index) => ({
-    ...team, name: team.name.trim() || `Equipo ${index + 1}`, score: 0, quesitos: new Set(), charge: 0, crownPassed: new Set(), fails: {},
+    ...team, name: team.name.trim() || `Equipo ${index + 1}`, score: 0, quesitos: new Set(), charge: 0, crownPassed: new Set(), fails: {}, record: {},
   }));
   const mode = setup.mode;
   const goal = mode === "quesitos" ? categories.length : Number(setup.target);
@@ -303,8 +305,25 @@ function scoreColumns(teams) {
   </li>`).join("");
 }
 
+// Se vuelve a pintar solo al cambiar de equipo o de racha, para que la entrada del monigote se vea una vez.
+function renderTurnBanner() {
+  const team = currentTeam();
+  const banner = get("turn-banner");
+  const isNewTeam = banner.hidden || game.shownTeam !== team;
+  if (!isNewTeam && game.shownStreak === game.streak) return;
+  game.shownTeam = team;
+  game.shownStreak = game.streak;
+  banner.hidden = false;
+  banner.style.setProperty("--team-color", team.color);
+  banner.dataset.entering = isNewTeam;
+  banner.innerHTML = `${teamToken(team)}
+    <p class="turn-banner-text"><span>Le toca a</span><strong>${escapeHtml(team.name)}</strong></p>
+    ${game.streak ? `<span class="pill">Racha de ${game.streak}</span>` : ""}`;
+}
+
 function renderTurnPanel() {
   const team = currentTeam();
+  renderTurnBanner();
   setControlTitle(`RONDA ${game.round + 1}`, `Turno de ${team.name}`);
   if (!get("score-chart")) {
     controls.innerHTML = `<div class="turn-panel">
@@ -335,12 +354,11 @@ function renderTurnPanel() {
   });
 }
 
+// Una categoría sin preguntas nuevas recupera las suyas. Si saliera de la ruleta, su quesito sería imposible.
 function availableCategories(team) {
-  const eligible = categories.filter(({ id }) => !game.pendingOnly || !team.quesitos.has(id));
-  const remaining = eligible.filter(({ id }) => game.remaining[id].length);
-  if (remaining.length) return remaining;
-  return eligible.filter(({ id }) => {
-    game.remaining[id] = game.pool[id].filter((question) => !game.skipped.has(question));
+  return categories.filter(({ id }) => {
+    if (game.pendingOnly && team.quesitos.has(id)) return false;
+    if (!game.remaining[id].length) game.remaining[id] = usableQuestions(id);
     return game.remaining[id].length;
   });
 }
@@ -361,6 +379,7 @@ function showTurn() {
   const streak = game.streak ? `¡${plural(game.streak, "acierto seguido", "aciertos seguidos")}! Vuelves a tirar. ` : "";
   showWheel(streak + (game.pendingOnly ? "Gira la ruleta para conseguir los quesitos que te faltan." : "Pulsa la ruleta para girar."), available);
   renderTurnPanel();
+  commentTurn();
   spinButton.focus();
   announce(`${streak}Ronda ${game.round + 1}. Turno de ${currentTeam().name}.`);
 }
@@ -408,6 +427,7 @@ function askQuestion(category, desired) {
   game.status = "question";
   showQuestion();
   get("question-title").focus();
+  commentCategory(category);
   announce(category.name);
 }
 
@@ -668,8 +688,11 @@ function showQuestion() {
   renderTurnPanel();
 }
 
-function recordFail(team, category) {
-  team.fails[category.id] = (team.fails[category.id] ?? 0) + 1;
+function recordAnswer(team, { id }, correct) {
+  const record = team.record[id] ??= { hits: 0, total: 0 };
+  record.total += 1;
+  if (correct) record.hits += 1;
+  else team.fails[id] = (team.fails[id] ?? 0) + 1;
 }
 
 function answerQuestion() {
@@ -678,7 +701,7 @@ function answerQuestion() {
   const team = currentTeam();
   const inCrown = crownPending();
   game.lastCorrect = correct;
-  if (!correct) recordFail(team, game.category);
+  recordAnswer(team, game.category, correct);
   const alreadyOwned = team.quesitos.has(game.category.id);
   game.earnedCharge = correct && !inCrown && game.attacksEnabled && alreadyOwned && team.charge < maxCharge;
   if (game.earnedCharge) team.charge += 1;
@@ -703,6 +726,7 @@ function answerQuestion() {
   }
   game.status = "answered";
   refreshAnsweredQuestion();
+  commentAnswer(correct);
   const { tipo, nota, correcta } = game.question;
   const solution = tipo === "nota" ? ratingFormat.format(nota) : correcta;
   announce(correct ? answerFeedback(true) : `${answerFeedback(false)} La respuesta correcta es ${solution}.`);
@@ -732,6 +756,7 @@ function showResults(reason = "") {
   const playedTurns = game.turn + Number(game.status === "answered" || Boolean(game.crown));
   game.status = "finished";
   gameGrid.dataset.mode = "finished";
+  get("turn-banner").hidden = true;
   const ranked = [...game.teams].sort((a, b) => progress(b) - progress(a));
   const winner = game.winner;
   const headline = winner ? `¡Gana ${escapeHtml(winner.name)}!` : "Partida finalizada";
@@ -752,6 +777,7 @@ function showResults(reason = "") {
     <ol class="score-list" aria-label="Clasificación final">${scoreColumns(ranked)}</ol>
     <div class="turn-actions"><button class="button button-primary" id="reset-game" type="button">Nueva partida ${icon("arrow", "button-arrow")}</button></div>
   </div>`;
+  commentResults();
   get("winner-title").focus();
 }
 

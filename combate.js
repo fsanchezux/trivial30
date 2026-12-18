@@ -178,6 +178,7 @@ function answerBattle() {
   const { attacker, rival, category } = battle;
   battle.correct = isCorrectAnswer(battle.question, battle.selected);
   game.attacks += 1;
+  recordAnswer(attacker, category, battle.correct);
   if (battle.correct) {
     const owned = [...rival.quesitos];
     const lost = owned[Math.floor(Math.random() * owned.length)];
@@ -186,7 +187,6 @@ function answerBattle() {
     attacker.charge -= attackCost;
   } else {
     attacker.charge = 0;
-    recordFail(attacker, category);
   }
   renderBattleQuestion();
   get("battle-status").textContent = battle.correct ? "Correcto." : "Incorrecto.";
@@ -306,6 +306,7 @@ function battleKeepsTurn() {
 
 function finishBattle() {
   const keepsTurn = battleKeepsTurn();
+  commentBattle(game.battle);
   game.battle = null;
   battleDialog.close();
   battleDialog.innerHTML = "";

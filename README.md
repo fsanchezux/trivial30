@@ -6,13 +6,15 @@ Abre `index.html` con Chrome, Edge o Firefox. Configura los equipos y elige el m
 - **Super Crown Quiz.** Al reunir los cinco quesitos, el equipo elige tres categorías y responde una pregunta difícil de cada una en el mismo turno. Si acierta las tres, gana. Al primer fallo pierde el quesito de esa categoría y la partida sigue. Las categorías que ya ha acertado en el quiz quedan superadas, así que en el siguiente intento solo tiene que elegir las que le falten hasta tres.
 - **Puntuación objetivo.** Elige cuántos puntos hacen falta para ganar. Cada acierto suma un punto y gana el primer equipo que alcanza la cifra elegida.
 
-La dificultad se calcula para cada equipo según sus aciertos. Con cero aciertos recibe preguntas fáciles, con uno, dos o tres preguntas medias y con cuatro o más preguntas difíciles. Si se agotan las de ese nivel, la ruleta usa el nivel disponible más cercano. Si el equipo se queda sin preguntas nuevas en las categorías que puede jugar, la ruleta vuelve a utilizar preguntas del banco para que la partida pueda seguir hasta el objetivo.
+La dificultad se calcula para cada equipo según sus aciertos. Con cero aciertos recibe preguntas fáciles, con uno, dos o tres preguntas medias y con cuatro o más preguntas difíciles. Si se agotan las de ese nivel, la ruleta usa el nivel disponible más cercano. Si una categoría se queda sin preguntas nuevas, vuelve a utilizar las suyas para que su quesito se pueda seguir consiguiendo.
 
 Mientras los ataques están activos, las categorías que el equipo ya tiene pesan un poco más en la ruleta, un 8 % por cada quesito conseguido. Con cuatro quesitos, la probabilidad de repetir categoría pasa del 80 % al 84 %.
 
 En partidas de Quesitos con varios equipos, cada monigote tiene un anillo de tres tramos. Acertar una pregunta de una categoría cuyo quesito ya tienes añade un tramo. Con los tres llenos se abre un combate, en el que puedes atacar a un rival que tenga quesitos o pasar.
 
 Para atacar hay que responder una pregunta difícil de la categoría en la que el equipo más ha fallado durante la partida. Si acierta, el rival pierde un quesito al azar, sin defensa posible, y el atacante gasta dos tramos. Si falla, pierde los tres tramos y el turno.
+
+La mascota de la cabecera comenta la partida desde su bocadillo. Anima, se mete con el equipo que va último y da datos de acierto por categoría, calculados con las respuestas de la partida en curso. Las frases están en `comentarios.js`.
 
 Si la partida llega a seis ataques, el juego ofrece desactivar los combates. Al completar la pregunta 60 ofrece que la ruleta saque solo las categorías que le faltan a cada equipo. Los dos ajustes son opcionales. Si se rechaza el segundo, se vuelve a ofrecer cada 30 preguntas.
 
