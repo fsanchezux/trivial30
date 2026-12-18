@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faefd6">
+  <title>Trivial 30 | Trivia por equipos</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="geografia.js" defer></script>
+  <script src="banco-demo.js" defer></script>
+  <script src="banco.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <section class="hero" aria-labelledby="page-title">
+      <h1 id="page-title"><span>Que empiece</span> <em>el juego<span>.</span></em></h1>
+      <div class="hero-mascot" aria-hidden="true">
+        <span class="mascot-spark spark-one">✦</span><span class="mascot-spark spark-two">✧</span>
+        <span class="mascot-doodle">∿</span>
+        <span class="mascot-body">
+          <span class="mascot-eyes">
+            <span class="mascot-eye"><span class="mascot-pupil"></span></span>
+            <span class="mascot-eye"><span class="mascot-pupil"></span></span>
+          </span>
+          <span class="mascot-mouth"></span>
+        </span>
+      </div>
+    </section>
+
+    <div class="board-tools">
+      <button class="button button-outline" id="open-bank" type="button" data-icon="book">Banco de preguntas</button>
+      <a class="button button-outline" id="open-review" href="revisar.html" target="_blank" rel="opener">Revisar preguntas</a>
+    </div>
+    <div class="game-grid">
+      <section class="arena" aria-labelledby="arena-title" id="arena">
+        <div class="arena-header">
+          <h2 id="arena-title"><span class="arena-icon" data-icon="wheel" aria-hidden="true"></span>Ruleta de categorías</h2>
+          <span class="pill" id="arena-tag">5 categorías</span>
+        </div>
+        <div class="wheel-view" id="wheel-view" role="group" aria-labelledby="arena-title" aria-describedby="wheel-caption" tabindex="-1">
+          <div class="wheel-scene">
+            <span class="wheel-decoration decoration-star" aria-hidden="true">✦</span>
+            <span class="wheel-decoration decoration-loop" aria-hidden="true">∿</span>
+            <span class="wheel-decoration decoration-small" aria-hidden="true">✧</span>
+            <span class="wheel-decoration decoration-rays" aria-hidden="true">✷</span>
+            <button class="wheel-trigger" id="spin-wheel" type="button" aria-label="Girar la ruleta" disabled>
+              <span class="wheel-pointer" aria-hidden="true"></span>
+              <span class="wheel-disc" aria-hidden="true"><canvas id="wheel" width="800" height="800"></canvas></span>
+              <span class="wheel-hub" aria-hidden="true">✦</span>
+            </button>
+          </div>
+          <p class="wheel-caption" id="wheel-caption">Empieza la partida para girar.</p>
+        </div>
+        <div id="arena-content" hidden></div>
+      </section>
+
+      <aside class="control-card" id="control-card" aria-labelledby="control-title">
+        <div class="control-heading">
+          <div class="kicker" id="control-kicker" hidden><span></span> </div>
+          <h2 id="control-title">Prepara la partida</h2>
+        </div>
+        <div id="controls"></div>
+      </aside>
+    </div>
+  </main>
+
+  <dialog class="bank-dialog" id="bank-dialog" aria-labelledby="bank-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div>
+          <div class="kicker"><span></span> EDICIÓN</div>
+          <h2 id="bank-title">Banco de preguntas</h2>
+        </div>
+        <button class="icon-button close-bank" id="close-bank" type="button" aria-label="Cerrar banco de preguntas" data-icon="close"></button>
+      </div>
+      <div class="bank-tools">
+        <button class="button button-outline" id="import-bank" type="button" data-icon="upload">Importar JSON</button>
+        <button class="button button-outline" id="export-bank" type="button" data-icon="download">Exportar JSON</button>
+        <input id="bank-file" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div class="bank-tabs" id="bank-tabs" aria-label="Categorías"></div>
+      <div id="bank-content"></div>
+      <p class="bank-feedback" id="bank-feedback" role="status"></p>
+    </div>
+  </dialog>
+  <div class="sr-only" id="announcement" aria-live="polite"></div>
+</body>
+</html>

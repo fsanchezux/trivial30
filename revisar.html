@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faefd6">
+  <title>Revisar preguntas | Trivial 30</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="geografia.js" defer></script>
+  <script src="banco-demo.js" defer></script>
+  <script src="banco.js" defer></script>
+  <script src="revisar.js" defer></script>
+</head>
+<body>
+  <main class="review-shell">
+    <header class="review-header">
+      <a class="button button-outline" id="back-to-game" href="index.html">Volver a la partida</a>
+      <h1>Revisar preguntas</h1>
+    </header>
+    <div class="review-toolbar">
+      <label>Categoría <select id="review-category"></select></label>
+      <label>Estado <select id="review-filter">
+        <option value="pendiente">Pendientes</option>
+        <option value="todas">Todas</option>
+        <option value="aprobada">Aprobadas</option>
+        <option value="descartada">Descartadas</option>
+      </select></label>
+    </div>
+    <section id="review-deck" aria-label="Fichas de preguntas" aria-busy="true"></section>
+    <p id="review-feedback" class="bank-feedback" role="status"></p>
+    <footer class="review-footer">
+      <button class="button button-outline" id="review-import" type="button" disabled>Importar JSON</button>
+      <button class="button button-outline" id="review-export" type="button" disabled>Exportar JSON</button>
+      <input id="review-file" type="file" accept=".json,application/json" hidden>
+    </footer>
+  </main>
+</body>
+</html>
